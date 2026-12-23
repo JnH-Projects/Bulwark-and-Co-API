@@ -17,7 +17,9 @@ import java.util.UUID;
  * BulwarkAPI bulwark = found == null ? null : found.getProvider();   // null: not installed
  * }</pre>
  *
- * <p>To add a currency, register a {@link CurrencyProvider} as a service of its own. To follow
+ * <p>To add a currency, register a {@link CurrencyProvider} as a service of its own. To let
+ * accounts of your plugin, such as company treasuries, hold policies, register an
+ * {@link AccountProvider}; to own Bulwark's companies, a {@link CompanyOwner}. To follow
  * what happens to policies and claims, listen to the events in {@code me.jaymar921.bulwark.api.event}.</p>
  *
  * <p><b>Threads.</b> Every method may be called from any thread, async tasks included, and on
@@ -33,7 +35,7 @@ import java.util.UUID;
 public interface BulwarkAPI {
 
     /**
-     * The version of this contract. 1 for Bulwark &amp; Co. 1.0. It rises when methods, events or
+     * The version of this contract. 1 for Bulwark &amp; Co. 1.0, 2 for 1.1. It rises when methods, events or
      * values are added, and never falls.
      *
      * @return the API version
@@ -261,4 +263,43 @@ public interface BulwarkAPI {
      * @return the runs going on, oldest first
      */
     List<MarketEvent> getActiveEvents();
+
+    /**
+     * Every policy an account holds or held, ended ones included. The same as
+     * {@code getPolicies(PolicyHolder.accountId(account))}.
+     *
+     * @param account the account id, such as {@code venture:3f2a9c}
+     * @return the policies, oldest first
+     * @since API version 2
+     */
+    List<PolicyInfo> getAccountPolicies(String account);
+
+    /**
+     * Every claim on the policies an account holds. The same as
+     * {@code getClaims(PolicyHolder.accountId(account))}.
+     *
+     * @param account the account id
+     * @return the claims, oldest first
+     * @since API version 2
+     */
+    List<ClaimInfo> getAccountClaims(String account);
+
+    /**
+     * Which account a player acts for now, as they picked it with {@code /bulwark account use}, or
+     * null when they act for themselves.
+     *
+     * @param player a player
+     * @return the account id, or null
+     * @since API version 2
+     */
+    String getActingAccount(UUID player);
+
+    /**
+     * The player-run company linked to an account of a {@link CompanyOwner}.
+     *
+     * @param account the account id
+     * @return the company, open or closed, or null when none is linked to it
+     * @since API version 2
+     */
+    Company getCompanyByAccount(String account);
 }

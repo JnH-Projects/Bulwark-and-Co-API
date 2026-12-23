@@ -28,7 +28,14 @@ public final class CompanyBankruptEvent extends Event {
         /** A pool's reserve ratio stayed below {@code companies.bankrupt-ratio} that long. */
         LOW_RATIO,
         /** An admin closed it. */
-        ADMIN
+        ADMIN,
+        /**
+         * The plugin that owns it ({@link me.jaymar921.bulwark.api.CompanyOwner}) reports the company it
+         * is linked to is gone.
+         *
+         * @since API version 2
+         */
+        OWNER_GONE
     }
 
     private static final HandlerList HANDLERS = new HandlerList();

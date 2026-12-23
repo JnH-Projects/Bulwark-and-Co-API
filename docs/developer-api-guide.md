@@ -1,9 +1,11 @@
 # Bulwark & Co.: Developer API Guide
 
 For plugin developers who want to read a player's insurance from their own code, react to what
-happens to policies, claims, the insurance pools and their shares, or add a currency that policies can be priced in.
+happens to policies, claims, the insurance pools and their shares, add a currency that policies can be priced in,
+let your plugin's accounts (such as company treasuries) hold policies, or own Bulwark's companies.
 
-Applies to **Bulwark & Co. 1.0** and newer, API version **1**.
+Applies to **Bulwark & Co. 1.0** and newer, API version **1**; what API version **2** (Bulwark & Co. 1.1) added is
+marked *(API 2)*.
 
 ---
 
@@ -21,11 +23,14 @@ Applies to **Bulwark & Co. 1.0** and newer, API version **1**.
   - [Insurance pools](#insurance-pools)
   - [Shares](#shares)
   - [Companies](#companies)
+  - [Accounts (API 2)](#accounts-api-2)
   - [Bank](#bank)
   - [Server events](#server-events)
 - [The data classes](#the-data-classes)
 - [Events](#events)
 - [Adding a currency](#adding-a-currency)
+- [Accounts that hold policies (API 2)](#accounts-that-hold-policies-api-2)
+- [Owning Bulwark's companies (API 2)](#owning-bulwarks-companies-api-2)
 - [Return-value conventions](#return-value-conventions)
 - [Threads and Folia](#threads-and-folia)
 - [Versions and compatibility](#versions-and-compatibility)
@@ -57,6 +62,9 @@ Applies to **Bulwark & Co. 1.0** and newer, API version **1**.
 | Stop a loan (a rank, a region, a credit check of your own), or follow defaults and maturities | cancel `LoanTakenEvent`; `LoanDefaultedEvent`, `DepositMaturedEvent` |
 | Read the server events that run now, such as a plague, and what they do to prices | `BulwarkAPI.getActiveEvents` |
 | Stop a server event from starting, or react when one starts or ends | cancel `MarketEventStartEvent`; `MarketEventEndEvent` |
+| Let your plugin's accounts, such as company treasuries, hold policies *(API 2)* | register an `AccountProvider` |
+| Book each premium and payout of an account as an expense or income *(API 2)* | `PremiumChargedEvent`, `ClaimPaidEvent.getHolder()` |
+| Own Bulwark's insurance companies from your own plugin *(API 2)* | register a `CompanyOwner` |
 
 The API reads; it does not act. There is no call to buy a policy, file a claim or move money for a
 player: those go through Bulwark's own menus, commands and listeners, which keep the ledger
@@ -256,6 +264,20 @@ Companies sell policies built from the server's policy files. Such a policy is i
 `getHeldPolicy` like any other, with `PolicyInfo.getCompanyId()` set; its premiums go to the
 company's pool and its claims are paid from it. A player holds one policy per file, whoever sold it.
 
+### Accounts *(API 2)*
+
+| Method | Returns | Notes |
+|---|---|---|
+| `getAccountPolicies(String account)` | `List<PolicyInfo>` | Every policy an account holds or held. The same as `getPolicies(PolicyHolder.accountId(account))`. |
+| `getAccountClaims(String account)` | `List<ClaimInfo>` | Every claim on an account's policies. |
+| `getActingAccount(UUID player)` | `String` | The account a player acts for now, picked with `/bulwark account use`, or `null`. |
+| `getCompanyByAccount(String account)` | `Company` | The company linked to an account of a `CompanyOwner`, open or closed, or `null`. |
+
+An account is filed under a name-based `UUID`, `PolicyHolder.accountId(account)`, so every method
+that takes a player's `UUID` (`getPolicies`, `getHeldPolicy`, `hasLivePolicy`, `getClaims`,
+`getPremium`) also answers for an account. `PolicyInfo.getHolder()` and `ClaimInfo.getHolder()` say
+whether it is a player or an account.
+
 ### Bank
 
 | Method | Returns | Notes |
@@ -303,7 +325,14 @@ multiplier), `getCoverageCap()`, `getPayoutPercent()` (0 to 100), `getDeductible
 `getCurrency()` and `getPremium()` (of the last premium paid), `getCompanyId()` (the player-run
 company that sold it, `null` for the house), `getPremiumFactor()` (what that company multiplies
 the server's premium by, 1 for the house) and `getCoverFactor()` (the share of the tier's coverage
-cap it pays, at most 1). A company's terms are fixed when the policy is sold.
+cap it pays, at most 1). A company's terms are fixed when the policy is sold. `getHolder()`
+*(API 2)* is who holds it: a player, or an account; for an account, `getPlayer()` is the id the
+account is filed under.
+
+**`PolicyHolder`** *(API 2)* — who holds a policy: `getType()` (`PLAYER` or `ACCOUNT`),
+`isAccount()`, `getUniqueId()` (the player's id, or the account's name-based id),
+`getAccount()` (`null` for a player) and `getName()` (may be `null`). `PolicyHolder.accountId(String)`
+gives the id an account is filed under.
 
 **`ClaimInfo`** — `getId()`, `getPlayer()`, `getPolicyId()`, `getCause()`, `getLoss()`,
 `getStatus()`, `getDenial()`, `isRestore()`, `getAmount()`, `getCurrency()`, `isPending()`,
@@ -385,16 +414,17 @@ All are ordinary Bukkit events in `me.jaymar921.bulwark.api.event`. Only `Policy
 | `PolicyPurchaseEvent` | A player is about to buy, from the shop menu or `/bulwark buy`. Nothing charged yet. Cancellable. `getCompanyId()` is the company selling it, `null` for the house. | the player's |
 | `PolicyPurchasedEvent` | The first premium was paid and the policy runs. | the player's, or global |
 | `PolicyLapsedEvent` | A premium stayed unpaid past the grace period and the policy ended. | global |
+| `PremiumChargedEvent` *(API 2)* | A premium went through: the first of a policy just bought (`isFirst()`), or a renewal. `getHolder()` (a player or an account), `getAmount()`, `getCurrency()`, `getPayment()`. Once per payment. | the player's, or global |
 | `ClaimFiledEvent` | A claim was filed: approved, denied, or queued for review (`isPending()`). | the player's, or global |
 | `ClaimDecidedEvent` | An agent or admin decided a queued claim. | the reviewer's, or global |
-| `ClaimPaidEvent` | A claim was settled: paid, or its items given back. Once per claim. | the player's, or global |
+| `ClaimPaidEvent` | A claim was settled: paid, or its items given back. Once per claim. `getHolder()` *(API 2)* says who was paid: a player or an account. | the player's, or global |
 | `PoolChangedEvent` | A payment that moved a pool was settled: a premium, refund, payout (or one part of it), top-up or withdrawal. `getCause()`, `getChange()`, `getBalance()`. | the player's, or global |
 | `PoolShortEvent` | A payout was bigger than its pool. `getMode()` says what was done: paid anyway, paid in part, or queued. | global |
 | `SharesBoughtEvent` | A player is about to buy shares, from the fund menu or `/bulwark invest buy`. Every rule checked, nothing charged yet. Cancellable. | the player's |
 | `SharesSoldEvent` | A player's sale was paid. `getShares()`, `getValue()` (before the exit fee), `getPaid()`. | the player's, or global |
 | `DividendPaidEvent` | A holder was paid their dividend for a period. Once per holder and period; for a holder offline in a currency that needs them online, when they join. | the player's, or global |
 | `CompanyFoundedEvent` | A player is about to found a company with `/bulwark company create`. Name, count, capital and funds checked, nothing charged yet. Cancellable. `getOwner()`, `getName()`, `getCurrency()`, `getCapital()`. | the player's |
-| `CompanyBankruptEvent` | A company is being wound up: it went bankrupt, or an admin closed it with `/bulwark company forceclose`. Not cancellable. `getCompanyId()`, `getName()`, `getOwner()`, `getCause()` (`UNPAID_CLAIM`, `LOW_RATIO`, `ADMIN`), `isHouseTakesOver()`, `getClaims()` and `getPolicies()` (how many were open). Its claims are then paid in proportion (no `ClaimPaidEvent` for them), its policies end or move to the house, its shareholders share the rest; each payment that moves a pool is a `PoolChangedEvent`. Then its state is `CLOSED`. | global |
+| `CompanyBankruptEvent` | A company is being wound up: it went bankrupt, or an admin closed it with `/bulwark company forceclose`. Not cancellable. `getCompanyId()`, `getName()`, `getOwner()`, `getCause()` (`UNPAID_CLAIM`, `LOW_RATIO`, `ADMIN`, and *(API 2)* `OWNER_GONE` when the `CompanyOwner` reports its linked account gone), `isHouseTakesOver()`, `getClaims()` and `getPolicies()` (how many were open). Its claims are then paid in proportion (no `ClaimPaidEvent` for them), its policies end or move to the house, its shareholders share the rest; each payment that moves a pool is a `PoolChangedEvent`. Then its state is `CLOSED`. | global |
 | `LoanTakenEvent` | A player is about to borrow, from the bank menu or `/bulwark bank borrow`. Limit, ban, what the fund can spare and its reserve ratio checked, nothing paid yet. Cancellable; Bulwark then tells the player nothing. `getPlayer()`, `getKind()`, `getCurrency()`, `getAmount()`, `getTotal()` (what they will owe). | the player's |
 | `LoanDefaultedEvent` | A loan defaulted after `bank.loans.default-after` missed instalments in a row, and has been collected: `getOwed()` = `getFromDeposits()` + `getFromShares()` + `getWrittenOff()`. `getLoan()` as it is now. Not cancellable. | the player's, or global |
 | `DepositMaturedEvent` | A deposit was paid back: at maturity, or after the player took it out early (`isEarly()`). `getDeposit()`, `getPaid()`, `getPaymentId()`. | the player's, or global |
@@ -519,6 +549,96 @@ The contract, in short (the javadoc has the full text):
 
 A complete example is in [Worked examples](#a-currency-of-your-own).
 
+## Accounts that hold policies (API 2)
+
+A plugin that keeps money of its own, such as company treasuries, can let those accounts hold
+policies. Their premiums are taken from the account and their claims paid back to it, through your
+code; no player's wallet is touched. Implement `me.jaymar921.bulwark.api.AccountProvider` and
+register it while your plugin enables:
+
+```java
+getServer().getServicesManager().register(AccountProvider.class, new TreasuryAccounts(this), this,
+        ServicePriority.Normal);
+```
+
+Account ids are `<id()>:<your own id>`, such as `venture:3f2a9c`; Bulwark asks the provider whose
+`id()` starts the account id. Players pick an account with `/bulwark account use <account>` when
+`mayAct` says they may; from then on the policy shop, `/bulwark buy` and `cancel`, and the business,
+property and claims commands work on the account. Server owners choose which policy types an
+account may buy (`accounts.policy-types`, business and property by default).
+
+The contract, in short (the javadoc has the full text):
+
+- **`charge` and `pay` return a `CompletableFuture<CurrencyResult>`**, so your own ledger may be
+  asynchronous. Bulwark writes the payment as PENDING, calls you, and settles it when the future
+  completes. It never waits on the future from a server thread.
+- **They must happen at most once per key.** The key starts `bulwark:` and is the same every time
+  Bulwark asks about the same payment. When a future fails, never completes before a restart, or
+  completes with `ERROR`, Bulwark asks again later with the same key. Answer a key you already
+  moved with `success()` and move nothing.
+- **`ERROR` means "I don't know whether the money moved"**; any other failure means nothing moved.
+  A missing provider, or one that throws, is treated as nothing moved (`UNAVAILABLE`) or unknown
+  (`ERROR`) and logged.
+- **The currency is Bulwark's.** `charge` and `pay` get the id of the currency of the policy file,
+  such as `vault`. Refuse one you cannot book with `REFUSED`.
+- **`losses(account, since)`** is optional: money taken from the account by something other than
+  you, such as a theft from a treasury. Bulwark files a claim for each on the account's business
+  policy, once per `AccountLoss.getId()`, as long as `accounts.treasury-claims` is on.
+- **Threads:** every method may be called from any thread; keep `owns`, `name`, `mayAct` and
+  `accountsOf` quick and free of main-thread calls.
+
+To book premiums as an expense and payouts as income, either do it in `charge` and `pay`, which see
+every movement once per key, or listen to `PremiumChargedEvent` and `ClaimPaidEvent` and check
+`getHolder().isAccount()`.
+
+```java
+public final class TreasuryAccounts implements AccountProvider {
+    @Override public String id() { return "myfirms"; }
+    @Override public boolean owns(String account) { return firms.exists(strip(account)); }
+    @Override public String name(String account) { return firms.name(strip(account)); }
+    @Override public boolean mayAct(UUID player, String account) { return firms.isManager(strip(account), player); }
+    @Override public List<String> accountsOf(UUID player) { return firms.managedBy(player).map(id -> "myfirms:" + id).collect(toList()); }
+
+    @Override
+    public CompletableFuture<CurrencyResult> charge(String account, String currency, double amount, String reason, String key) {
+        if (!"vault".equals(currency)) return CompletableFuture.completedFuture(CurrencyResult.failed(Failure.REFUSED));
+        // Your ledger moves the money and books it as an expense, once per key.
+        return firms.expense(strip(account), amount, "insurance", reason, key)
+                .thenApply(done -> done ? CurrencyResult.success() : CurrencyResult.failed(Failure.INSUFFICIENT_FUNDS));
+    }
+
+    @Override
+    public CompletableFuture<CurrencyResult> pay(String account, String currency, double amount, String reason, String key) {
+        return firms.income(strip(account), amount, "insurance-claims", reason, key)
+                .thenApply(done -> CurrencyResult.success());
+    }
+}
+```
+
+---
+
+## Owning Bulwark's companies (API 2)
+
+A plugin that runs companies of every kind can own Bulwark's player-run insurance companies, so an
+insurance company is one of its companies. Register a `me.jaymar921.bulwark.api.CompanyOwner`; only
+the registration with the highest priority is used, and only while `companies.owner.enabled` is on.
+
+- **`founding(founder, name)`** is asked before anything is charged. Answer `Answer.link(account)`
+  with the account the new company belongs to (it must belong to a registered `AccountProvider`),
+  or `Answer.refuse(message)`. A `null` answer or an exception counts as a refusal.
+- A **linked** company takes its founding capital from the account (the founder pays only the fee),
+  pays withdrawals and what is left when it is dissolved back to the account, and takes no
+  investors in Bulwark: your plugin runs its shares and dividends. `Company.getOwnerAccount()`
+  names the link.
+- With `companies.owner.sweep.enabled` on, part of each linked company's spare money moves from its
+  pools to the account every `companies.owner.sweep.every`, through `AccountProvider.pay`.
+- **`isGone(account)`** is asked now and then: answer true only when the account is gone for good,
+  such as a company that was wound up. Bulwark then winds the insurance company up by its own
+  bankruptcy rules (claims first, then refunds), with `CompanyBankruptEvent` cause `OWNER_GONE`.
+- **`closed(companyId, account, bankrupt)`** tells you when a linked company closed.
+
+Companies founded before an owner was registered stay as they are.
+
 ---
 
 ## Return-value conventions
@@ -571,7 +691,8 @@ if (bulwark.getApiVersion() >= 2) {
 
 | API version | Bulwark & Co. | Added |
 |---|---|---|
-| 1 | 1.0 | Everything in this guide. |
+| 1 | 1.0 | Everything in this guide not marked *(API 2)*. |
+| 2 | 1.1 | `PolicyHolder`, `AccountProvider`, `AccountLoss`, `CompanyOwner`; `PremiumChargedEvent`; `getHolder()` on `PolicyInfo`, `ClaimInfo` and `ClaimPaidEvent`; `Company.getOwnerAccount()`; `getAccountPolicies`, `getAccountClaims`, `getActingAccount`, `getCompanyByAccount`; `CompanyBankruptEvent.Cause.OWNER_GONE`. |
 
 Values may be added to `PolicyKind`, to `CurrencyResult.Failure`, and to the strings for denials
 and causes in any version. Handle ones you do not know.

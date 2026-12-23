@@ -22,6 +22,7 @@ public final class ClaimInfo {
     private final String note;
     private final Instant created;
     private final Instant updated;
+    private final PolicyHolder holder;
 
     /**
      * Made by Bulwark; there is no need to make one.
@@ -45,6 +46,20 @@ public final class ClaimInfo {
     public ClaimInfo(String id, UUID player, String policyId, String cause, double loss, ClaimStatus status,
                      String denial, boolean restore, double amount, String currency, boolean pending,
                      String reviewer, String note, Instant created, Instant updated) {
+        this(id, player, policyId, cause, loss, status, denial, restore, amount, currency, pending, reviewer, note,
+                created, updated, null);
+    }
+
+    /**
+     * Made by Bulwark; there is no need to make one.
+     *
+     * @param holder who holds the policy and is paid, or null for the player {@code player}
+     * @since API version 2
+     */
+    public ClaimInfo(String id, UUID player, String policyId, String cause, double loss, ClaimStatus status,
+                     String denial, boolean restore, double amount, String currency, boolean pending,
+                     String reviewer, String note, Instant created, Instant updated, PolicyHolder holder) {
+        this.holder = holder != null ? holder : PolicyHolder.player(Objects.requireNonNull(player, "player"), null);
         this.id = Objects.requireNonNull(id, "id");
         this.player = Objects.requireNonNull(player, "player");
         this.policyId = Objects.requireNonNull(policyId, "policyId");
@@ -67,7 +82,10 @@ public final class ClaimInfo {
         return id;
     }
 
-    /** @return who filed it */
+    /**
+     * @return whose claim it is: the player, or for an account's claim the id Bulwark files the
+     * account under; see {@link #getHolder()}
+     */
     public UUID getPlayer() {
         return player;
     }
@@ -139,6 +157,14 @@ public final class ClaimInfo {
     /** @return when its status last changed */
     public Instant getUpdated() {
         return updated;
+    }
+
+    /**
+     * @return who holds the policy and is paid: a player, or an account another plugin owns
+     * @since API version 2
+     */
+    public PolicyHolder getHolder() {
+        return holder;
     }
 
     @Override

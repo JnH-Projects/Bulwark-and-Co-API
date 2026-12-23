@@ -19,6 +19,7 @@ public final class PolicyInfo {
     private final String companyId;
     private final double premiumFactor;
     private final double coverFactor;
+    private final PolicyHolder holder;
 
     /**
      * Made by Bulwark; there is no need to make one. A policy of the house.
@@ -57,6 +58,20 @@ public final class PolicyInfo {
     public PolicyInfo(String id, UUID player, String product, String tier, PolicyStatus status, Instant created,
                       Instant paidUntil, String currency, double premium, String companyId, double premiumFactor,
                       double coverFactor) {
+        this(id, player, product, tier, status, created, paidUntil, currency, premium, companyId, premiumFactor,
+                coverFactor, null);
+    }
+
+    /**
+     * Made by Bulwark; there is no need to make one.
+     *
+     * @param holder who holds it, or null for the player {@code player}
+     * @since API version 2
+     */
+    public PolicyInfo(String id, UUID player, String product, String tier, PolicyStatus status, Instant created,
+                      Instant paidUntil, String currency, double premium, String companyId, double premiumFactor,
+                      double coverFactor, PolicyHolder holder) {
+        this.holder = holder != null ? holder : PolicyHolder.player(Objects.requireNonNull(player, "player"), null);
         this.companyId = companyId;
         this.premiumFactor = premiumFactor;
         this.coverFactor = coverFactor;
@@ -76,7 +91,10 @@ public final class PolicyInfo {
         return id;
     }
 
-    /** @return who holds it */
+    /**
+     * @return who holds it. For a policy an account holds, the id Bulwark files the account under,
+     * {@link PolicyHolder#accountId(String)}; see {@link #getHolder()}
+     */
     public UUID getPlayer() {
         return player;
     }
@@ -139,6 +157,15 @@ public final class PolicyInfo {
      */
     public double getCoverFactor() {
         return coverFactor;
+    }
+
+    /**
+     * @return who holds it: a player, or an account another plugin owns. Every policy of
+     * Bulwark &amp; Co. 1.0 is held by a player
+     * @since API version 2
+     */
+    public PolicyHolder getHolder() {
+        return holder;
     }
 
     @Override

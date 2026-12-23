@@ -4,6 +4,27 @@ The public API only: `BulwarkAPI`, its data classes, the events and `CurrencyPro
 plugin's own changes are in the plugin's changelog. From 1.0 the API only grows; see
 `docs/developer-api-guide.md`, "Versions and compatibility".
 
+## API version 2 (Bulwark & Co. 1.1)
+
+Additive only: everything from version 1 works as before, old constructors included.
+
+- Accounts of other plugins can hold policies. `PolicyHolder` names a player or an account, and
+  `PolicyHolder.accountId(String)` gives the name-based id an account is filed under, so the
+  methods that take a player's `UUID` answer for an account too. `PolicyInfo.getHolder()`,
+  `ClaimInfo.getHolder()` and `ClaimPaidEvent.getHolder()` say who holds or is paid.
+- `AccountProvider`, a service another plugin registers: `id()`, `owns`, `name`, `mayAct`,
+  `accountsOf`, and `charge` and `pay`, which return a `CompletableFuture<CurrencyResult>` and
+  must move money at most once per key. Bulwark asks again with the same key about a payment left
+  PENDING, such as after a restart. Optional `losses(account, since)` with the data class
+  `AccountLoss`: money taken from an account, filed as a claim on its business policy once per loss.
+- `CompanyOwner`, a service another plugin registers to own Bulwark's companies: asked before each
+  founding (`Answer.link(account)` or `Answer.refuse(message)`), asked whether a linked account is
+  gone (`isGone`), told when a linked company closes. `Company.getOwnerAccount()` names the link;
+  `CompanyBankruptEvent.Cause` gains `OWNER_GONE`.
+- The event `PremiumChargedEvent`: a premium went through, first or renewal, with its holder,
+  amount, currency and ledger entry.
+- `BulwarkAPI.getAccountPolicies`, `getAccountClaims`, `getActingAccount` and `getCompanyByAccount`.
+
 ## API version 1 (Bulwark & Co. 1.0)
 
 First release.

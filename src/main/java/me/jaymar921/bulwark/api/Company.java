@@ -22,6 +22,7 @@ public final class Company {
     private final boolean takingInvestors;
     private final Map<UUID, CompanyRole> members;
     private final Instant founded;
+    private final String ownerAccount;
 
     /**
      * Made by Bulwark; there is no need to make one.
@@ -37,6 +38,18 @@ public final class Company {
      */
     public Company(String id, String name, UUID owner, CompanyState state, String currency, boolean takingInvestors,
                    Map<UUID, CompanyRole> members, Instant founded) {
+        this(id, name, owner, state, currency, takingInvestors, members, founded, null);
+    }
+
+    /**
+     * Made by Bulwark; there is no need to make one.
+     *
+     * @param ownerAccount the account of a {@link CompanyOwner} it is linked to, or null
+     * @since API version 2
+     */
+    public Company(String id, String name, UUID owner, CompanyState state, String currency, boolean takingInvestors,
+                   Map<UUID, CompanyRole> members, Instant founded, String ownerAccount) {
+        this.ownerAccount = ownerAccount;
         this.id = Objects.requireNonNull(id, "id");
         this.name = Objects.requireNonNull(name, "name");
         this.owner = Objects.requireNonNull(owner, "owner");
@@ -99,6 +112,16 @@ public final class Company {
     /** @return when it was founded */
     public Instant getFounded() {
         return founded;
+    }
+
+    /**
+     * @return the account of another plugin's company it is linked to, such as {@code venture:3f2a9c},
+     * or null when it stands alone. A linked company takes no investors in Bulwark: the other plugin
+     * runs its shares and dividends. See {@link CompanyOwner}
+     * @since API version 2
+     */
+    public String getOwnerAccount() {
+        return ownerAccount;
     }
 
     @Override
