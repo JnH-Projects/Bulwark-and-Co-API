@@ -1,0 +1,11 @@
+#!/bin/sh
+# Rejects co-author trailers and AI attribution in commit messages.
+msg_file="$1"
+
+if grep -qiE '^(co-authored-by|claude-session):|generated with|noreply@anthropic\.com' "$msg_file" \
+   || grep -qF '🤖' "$msg_file"; then
+  echo "commit-msg: co-author trailers and AI attribution are not allowed in this repo." >&2
+  echo "Remove those lines and commit again." >&2
+  exit 1
+fi
+exit 0
